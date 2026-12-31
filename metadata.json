@@ -1,0 +1,6 @@
+{
+  "name": "FLAMINGO — فلامینگو",
+  "description": "Learn English, Live Better. اپلیکیشن حرفه‌ای یادگیری زبان انگلیسی با رابط کاربری کاملاً فارسی و راست‌به‌چپ، مرور هوشمند واژگان، آموزش ساختاریافته CEFR و تمرین‌های تعاملی.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
