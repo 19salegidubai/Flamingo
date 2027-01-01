@@ -1,4 +1,6 @@
 package com.flamingo.english
+
+// Native Android entry point (Kotlin + Jetpack Compose).
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
