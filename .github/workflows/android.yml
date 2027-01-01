@@ -49,7 +49,7 @@ jobs:
     if: ${{ vars.FLAMINGO_RELEASE_SIGNING_ENABLED == 'true' }}
     runs-on: ubuntu-latest
     env:
-      FLAMINGO_KEYSTORE_PATH: ${{ runner.temp }}/flamingo-upload.jks
+      FLAMINGO_KEYSTORE_PATH: ${{ github.workspace }}/flamingo-upload.jks
       FLAMINGO_KEYSTORE_PASSWORD: ${{ secrets.FLAMINGO_KEYSTORE_PASSWORD }}
       FLAMINGO_KEY_ALIAS: ${{ secrets.FLAMINGO_KEY_ALIAS }}
       FLAMINGO_KEY_PASSWORD: ${{ secrets.FLAMINGO_KEY_PASSWORD }}
