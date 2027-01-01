@@ -4,6 +4,12 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
     id("org.jetbrains.kotlin.kapt")
 }
+
+val releaseStoreFile = System.getenv("FLAMINGO_KEYSTORE_PATH")
+val releaseStorePassword = System.getenv("FLAMINGO_KEYSTORE_PASSWORD")
+val releaseKeyAlias = System.getenv("FLAMINGO_KEY_ALIAS")
+val releaseKeyPassword = System.getenv("FLAMINGO_KEY_PASSWORD")
+
 android {
     namespace = "com.flamingo.english"
     compileSdk = 35
@@ -13,6 +19,29 @@ android {
         targetSdk = 35
         versionCode = 2
         versionName = "1.1.0"
+    }
+    signingConfigs {
+        if (
+            !releaseStoreFile.isNullOrBlank() &&
+            !releaseStorePassword.isNullOrBlank() &&
+            !releaseKeyAlias.isNullOrBlank() &&
+            !releaseKeyPassword.isNullOrBlank()
+        ) {
+            create("release") {
+                storeFile = file(releaseStoreFile)
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
+        }
+    }
+    buildTypes {
+        getByName("release") {
+            isMinifyEnabled = false
+            if (signingConfigs.findByName("release") != null) {
+                signingConfig = signingConfigs.getByName("release")
+            }
+        }
     }
     buildFeatures { compose = true }
     compileOptions {
