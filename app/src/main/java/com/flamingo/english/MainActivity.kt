@@ -2,6 +2,7 @@ package com.flamingo.english
 
 // Native Android entry point (Kotlin + Jetpack Compose).
 import android.os.Bundle
+import android.speech.tts.TextToSpeech
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.clickable
@@ -17,8 +18,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import java.util.Locale
 
 private val Purple=Color(0xFF7654E8)
 private enum class Page(val label:String){Home("خانه"),Learn("آموزش"),Words("واژگان"),Practice("تمرین"),Progress("پیشرفت"),Profile("پروفایل")}
@@ -67,6 +70,7 @@ class MainActivity:ComponentActivity(){
  var name by remember{mutableStateOf(p.getString("name","زبان‌آموز")?:"زبان‌آموز")}
  var chosen by remember{mutableStateOf<Lesson?>(null)}
  var placement by remember{mutableStateOf(false)}
+ var showProDialog by remember{mutableStateOf(false)}
  fun save(){p.edit().putBoolean("dark",dark).putInt("xp",xp).putStringSet("done",completed).putStringSet("favorites",favorites).putString("name",name).apply()}
  val scheme=if(dark)darkColorScheme(primary=Color(0xFFB7A5FF),secondary=Color(0xFF83D7D1),background=Color(0xFF090E1B),surface=Color(0xFF111A2B))else lightColorScheme(primary=Purple,background=Color(0xFFF5F6FB))
  MaterialTheme(colorScheme=scheme){
@@ -76,7 +80,7 @@ class MainActivity:ComponentActivity(){
  if(chosen!=null)LessonScreen(chosen!!,completed.contains(chosen!!.title),onBack={chosen=null},onDone={if(!completed.contains(chosen!!.title)){completed=completed+chosen!!.title;xp+=chosen!!.xp;save()};chosen=null})
  else when(page){
  Page.Home->HomeScreen(name,xp,completed.size,{page=Page.Learn},{page=Page.Practice},{placement=true})
- Page.Learn->LearnScreen(completed){chosen=it}
+ Page.Learn->LearnScreen(completed,{chosen=it},{showProDialog=true})
  Page.Words->WordsScreen(favorites){w->favorites=if(favorites.contains(w.word))favorites-w.word else favorites+w.word;save()}
  Page.Practice->PracticeScreen{xp+=5;save()}
  Page.Progress->ProgressScreen(xp,completed.size)
@@ -85,6 +89,7 @@ class MainActivity:ComponentActivity(){
  }
  }
  if(placement)PlacementScreen({placement=false},{level,score->p.edit().putString("level",level).putInt("placementScore",score).apply();placement=false})
+ if(showProDialog) AlertDialog(onDismissRequest={showProDialog=false},title={Text("دسترسی فلامینگو Pro")},text={Text("این درس در بخش Pro قرار دارد. خرید اشتراک هنوز به پرداخت کافه‌بازار متصل نشده و در این نسخه امکان خرید فعال نیست.")},confirmButton={TextButton(onClick={showProDialog=false}){Text("متوجه شدم")}})
  }
  }
  }
@@ -99,12 +104,12 @@ class MainActivity:ComponentActivity(){
  item{Text("شش سطح استاندارد CEFR: A1 تا C2",fontWeight=FontWeight.Bold)}
  }
 }
-@Composable private fun LearnScreen(done:Set<String>,open:(Lesson)->Unit){
+@Composable private fun LearnScreen(done:Set<String>,open:(Lesson)->Unit,onLocked:()->Unit){
  var level by remember{mutableStateOf("همه")}
  Column(Modifier.fillMaxSize().padding(14.dp)){
  Text("مسیر آموزش",fontSize=24.sp,fontWeight=FontWeight.Bold);Text("درس‌های واقعی و طبقه‌بندی‌شده")
  Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){listOf("همه","A1","A2","B1","B2","C1","C2").forEach{FilterChip(selected=level==it,onClick={level=it},label={Text(it)})}}
- LazyColumn(verticalArrangement=Arrangement.spacedBy(9.dp)){items(lessonData.filter{level=="همه"||it.level==level}){l->Card(Modifier.fillMaxWidth().clickable{open(l)},shape=RoundedCornerShape(16.dp)){Row(Modifier.padding(14.dp),verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){Text(l.title,fontWeight=FontWeight.SemiBold);Text(l.level+" • "+l.english,fontSize=12.sp,color=MaterialTheme.colorScheme.onSurfaceVariant);Text(if(done.contains(l.title))"تکمیل شده ✓" else if(l.pro)"Pro · پیشرفته" else "رایگان",color=MaterialTheme.colorScheme.primary,fontSize=12.sp)}};Icon(Icons.Default.ChevronRight,null)}}}
+ LazyColumn(verticalArrangement=Arrangement.spacedBy(9.dp)){items(lessonData.filter{level=="همه"||it.level==level}){l->Card(Modifier.fillMaxWidth().clickable{if(l.pro)onLocked() else open(l)},shape=RoundedCornerShape(16.dp)){Row(Modifier.padding(14.dp),verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){Text(l.title,fontWeight=FontWeight.SemiBold);Text(l.level+" • "+l.english,fontSize=12.sp,color=MaterialTheme.colorScheme.onSurfaceVariant);Text(if(done.contains(l.title))"تکمیل شده ✓" else if(l.pro)"Pro · پیشرفته" else "رایگان",color=MaterialTheme.colorScheme.primary,fontSize=12.sp)}};Icon(Icons.Default.ChevronRight,null)}}}
  }
 }
 @Composable private fun LessonScreen(l:Lesson,done:Boolean,onBack:()->Unit,onDone:()->Unit){
@@ -122,8 +127,13 @@ class MainActivity:ComponentActivity(){
 }
 @Composable private fun WordsScreen(favorites:Set<String>,toggle:(Word)->Unit){
  var query by remember{mutableStateOf("")};var level by remember{mutableStateOf("همه")}
+ val context=LocalContext.current
+ var speechReady by remember{mutableStateOf(false)}
+ val speech= remember { TextToSpeech(context) { status -> speechReady = status==TextToSpeech.SUCCESS } }
+ DisposableEffect(speech){onDispose{speech.stop();speech.shutdown()}}
+ LaunchedEffect(speechReady){if(speechReady)speech.language=Locale.US}
  Column(Modifier.fillMaxSize().padding(14.dp)){Text("بانک واژگان",fontSize=24.sp,fontWeight=FontWeight.Bold);OutlinedTextField(query,{query=it},label={Text("جست‌وجوی واژه یا معنی")},modifier=Modifier.fillMaxWidth());Row{listOf("همه","A1","A2","B1","B2","C1","C2").forEach{FilterChip(selected=level==it,onClick={level=it},label={Text(it)})}}
- LazyColumn(verticalArrangement=Arrangement.spacedBy(8.dp)){items(wordData.filter{(level=="همه"||it.level==level)&&(it.word.contains(query,true)||it.meaning.contains(query))}){w->Card(shape=RoundedCornerShape(15.dp)){Row(Modifier.fillMaxWidth().padding(12.dp),verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){Text(w.word,fontSize=19.sp,fontWeight=FontWeight.Bold);Text(w.phonetic+" • "+w.meaning);Text(w.example,fontSize=13.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)};IconButton(onClick={toggle(w)}){Icon(if(favorites.contains(w.word))Icons.Default.Favorite else Icons.Default.FavoriteBorder,"نشان‌کردن")}}}}}
+ LazyColumn(verticalArrangement=Arrangement.spacedBy(8.dp)){items(wordData.filter{(level=="همه"||it.level==level)&&(it.word.contains(query,true)||it.meaning.contains(query))}){w->Card(shape=RoundedCornerShape(15.dp)){Row(Modifier.fillMaxWidth().padding(12.dp),verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){Text(w.word,fontSize=19.sp,fontWeight=FontWeight.Bold);Text(w.phonetic+" • "+w.meaning);Text(w.example,fontSize=13.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)};IconButton(onClick={if(speechReady)speech.speak(w.word,TextToSpeech.QUEUE_FLUSH,null,"flamingo_${w.word}")}){Icon(Icons.Default.VolumeUp,"شنیدن تلفظ")};IconButton(onClick={toggle(w)}){Icon(if(favorites.contains(w.word))Icons.Default.Favorite else Icons.Default.FavoriteBorder,"نشان‌کردن")}}}}}
  }
 }
 @Composable private fun PracticeScreen(onCorrect:()->Unit){
