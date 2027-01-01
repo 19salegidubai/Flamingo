@@ -46,7 +46,7 @@ jobs:
           retention-days: 14
 
   release:
-    if: ${{ secrets.FLAMINGO_KEYSTORE_BASE64 != '' && secrets.FLAMINGO_KEYSTORE_PASSWORD != '' && secrets.FLAMINGO_KEY_ALIAS != '' && secrets.FLAMINGO_KEY_PASSWORD != '' }}
+    if: ${{ vars.FLAMINGO_RELEASE_SIGNING_ENABLED == 'true' }}
     runs-on: ubuntu-latest
     env:
       FLAMINGO_KEYSTORE_PATH: ${{ runner.temp }}/flamingo-upload.jks
